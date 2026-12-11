@@ -17,6 +17,7 @@ from helpers import (
     consumer_relation,
     ranger_relation,
 )
+from ops import ModelError
 from ops.testing import Secret, State
 from ranger_service_interface import (
     Credentials,
@@ -32,6 +33,18 @@ from ranger_service_interface import (
 def _consumer_state(provider_data, secrets=()):
     relation = ranger_relation(local_app_data=LEADER_DATABAG, remote_app_data=provider_data)
     return relation, State(leader=True, relations=[relation], secrets=list(secrets))
+
+
+def _fail_relation_get(charm, app_name=None):
+    """Make Juju refuse to read the databags of `app_name`, or of every application."""
+    real = charm.model._backend.relation_get
+
+    def relation_get(relation_id, member_name, is_app, **kwargs):
+        if app_name is None or member_name == app_name:
+            raise ModelError("ERROR permission denied")
+        return real(relation_id, member_name, is_app, **kwargs)
+
+    charm.model._backend.relation_get = relation_get
 
 
 # Publishing the request
@@ -56,7 +69,7 @@ def test_publish_request_writes_and_replaces_the_databag(consumer_ctx):
     assert RangerServiceRequest.load(databag) == request
 
 
-def test_publish_request_on_a_follower_unit_writes_nothing(consumer_ctx):
+def test_publish_request_on_a_unit_that_is_not_the_leader_writes_nothing(consumer_ctx):
     relation = ranger_relation()
     request = RangerServiceRequest(name="svc-a", type="trino")
     with consumer_ctx(
@@ -65,6 +78,12 @@ def test_publish_request_on_a_follower_unit_writes_nothing(consumer_ctx):
         manager.charm.ranger_service.publish_request(request)
         out = manager.run()
     assert out.get_relation(relation.id).local_app_data == {}
+
+
+def test_publish_request_without_a_relation_does_nothing(consumer_ctx):
+    request = RangerServiceRequest(name="svc-a", type="trino")
+    with consumer_ctx(consumer_ctx.on.update_status(), State(leader=True)) as manager:
+        manager.charm.ranger_service.publish_request(request)
 
 
 def test_publish_request_grants_the_configs_secret(consumer_ctx):
@@ -77,6 +96,20 @@ def test_publish_request_grants_the_configs_secret(consumer_ctx):
         manager.charm.ranger_service.publish_request(request, configs_secret=model_secret)
         out = manager.run()
     assert out.get_secret(id=secret.id).remote_grants == {relation.id: frozenset({"ranger"})}
+    assert out.get_relation(relation.id).local_app_data["configs-secret"] == secret.id
+
+
+def test_publish_request_writes_the_id_of_a_secret_read_by_label(consumer_ctx):
+    """A secret read by label has no ID in ops, so the library asks Juju for it."""
+    relation = ranger_relation()
+    secret = Secret(tracked_content={"password": PASSWORD}, owner="app", label="ranger-configs")
+    state = State(leader=True, relations=[relation], secrets=[secret])
+    request = RangerServiceRequest(name="svc-a", type="trino")
+    with consumer_ctx(consumer_ctx.on.update_status(), state) as manager:
+        model_secret = manager.charm.model.get_secret(label="ranger-configs")
+        assert model_secret.id is None
+        manager.charm.ranger_service.publish_request(request, configs_secret=model_secret)
+        out = manager.run()
     assert out.get_relation(relation.id).local_app_data["configs-secret"] == secret.id
 
 
@@ -181,6 +214,26 @@ def test_no_provider_data_before_ranger_answers(consumer_ctx):
         assert requirer.tls_ca_blocks() == []
     with consumer_ctx(consumer_ctx.on.update_status(), State(leader=True)) as manager:
         assert manager.charm.ranger_service.provider_data() is None
+
+
+@pytest.mark.parametrize(
+    "method", ["provider_data", "download_credentials", "admin_credentials", "request_applied"]
+)
+def test_unreadable_relation_data_raises_the_library_error(consumer_ctx, method):
+    relation, state = _consumer_state({"endpoint": "e", "tls": "false"})
+    with consumer_ctx(consumer_ctx.on.update_status(), state) as manager:
+        _fail_relation_get(manager.charm)
+        with pytest.raises(RelationReadError, match="permission denied") as exc:
+            getattr(manager.charm.ranger_service, method)()
+    assert exc.value.relation_id == relation.id
+
+
+def test_request_applied_raises_when_its_own_databag_cannot_be_read(consumer_ctx):
+    _, state = _consumer_state({"endpoint": "e", "tls": "false", "applied": "x"})
+    with consumer_ctx(consumer_ctx.on.update_status(), state) as manager:
+        _fail_relation_get(manager.charm, app_name="consumer")
+        with pytest.raises(RelationReadError, match="cannot read the data of consumer"):
+            manager.charm.ranger_service.request_applied()
 
 
 def test_invalid_provider_data_raises(consumer_ctx):

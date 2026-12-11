@@ -32,15 +32,17 @@ Publish the request from the leader, and read the answer on every unit:
     self.ranger_service = RangerServiceRequirer(self)
 
     def _reconcile(self):
-        request = RangerServiceRequest(
-            name=service_name,
-            type=service_type,
-            mode=self.config["ranger-service-mode"],
-            configs_reconciled={...},
-            roles=[...],
-            users=[RangerServiceUser(name=..., roles=[...])],
-            policies_initial=[...],
-        )
+        if self.config["ranger-service-mode"] == "follower":
+            request = RangerServiceRequest(name=service_name, type=service_type, mode="follower")
+        else:
+            request = RangerServiceRequest(
+                name=service_name,
+                type=service_type,
+                configs_reconciled={...},
+                roles=[...],
+                users=[RangerServiceUser(name=..., roles=[...])],
+                policies_initial=[...],
+            )
         self.ranger_service.publish_request(request)
         data = self.ranger_service.provider_data()
         if data is None or not data.ready:
@@ -55,8 +57,8 @@ status, naming the relation, rather than running without credentials.
 
 ## The request
 
-Each field is one key of the consumer's application databag. Lists and maps are JSON strings, and
-a key that is present must not hold `null`.
+Each field is one key of the consumer's application databag. Lists and maps are JSON strings
+nested at most 32 levels deep, and a key that is present must not hold `null`.
 
 - `name`: the Ranger service name, 1 to 255 letters, digits, `_` or `-`. Ranger refuses a name
   with `_` for a service it would create, because Ranger then creates a tag service that every

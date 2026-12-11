@@ -10,6 +10,7 @@ from helpers import (
     LEADER_DATABAG,
     PASSWORD,
     POLICY,
+    RESERVED_KEYS,
     SECRET_ID,
     leader_databag,
 )
@@ -22,9 +23,16 @@ from ranger_service_interface import (
     StatusCode,
     request_hash,
 )
-from ranger_service_interface._rules import RESERVED_CONFIG_KEYS
 
 # The request
+
+
+def _nested_policies(levels):
+    """Return policies with a string under `levels` lists, nested `levels` + 3 levels deep."""
+    value = "x"
+    for _ in range(levels):
+        value = [value]
+    return [{**POLICY, "x": value}]
 
 
 @pytest.mark.parametrize(
@@ -42,6 +50,7 @@ from ranger_service_interface._rules import RESERVED_CONFIG_KEYS
         pytest.param(
             leader_databag(configs_reconciled={"username": "svc-a-owner"}), id="username"
         ),
+        pytest.param(leader_databag(policies_initial=_nested_policies(29)), id="32 levels"),
     ],
 )
 def test_valid_request(databag):
@@ -154,6 +163,26 @@ def test_dump_replaces_the_databag():
             "security zone",
             id="policy zone",
         ),
+        pytest.param(
+            leader_databag(policies_initial=[{**POLICY, "zoneName": 0}]),
+            "security zone",
+            id="policy zone 0",
+        ),
+        pytest.param(
+            leader_databag(policies_initial=[{**POLICY, "zoneName": False}]),
+            "security zone",
+            id="policy zone false",
+        ),
+        pytest.param(
+            leader_databag(policies_initial=_nested_policies(30)),
+            "policies-initial is nested too deeply",
+            id="33 levels",
+        ),
+        pytest.param(
+            leader_databag(policies_initial="[" * 100000 + "]" * 100000),
+            "policies-initial is nested too deeply",
+            id="past the recursion limit",
+        ),
         pytest.param({**LEADER_DATABAG, "extra": "x"}, "unknown keys: extra", id="unknown key"),
         pytest.param(
             {**FOLLOWER_DATABAG, "roles": "[]"}, "follower request holds only", id="follower key"
@@ -205,7 +234,7 @@ def test_follower_model_refuses_leader_fields(fields):
         pytest.param({"username": "ranger-service-1"}, "username must not", id="username"),
         *(
             pytest.param({key: "x"}, f"{key} is managed by Ranger", id=key)
-            for key in sorted(RESERVED_CONFIG_KEYS)
+            for key in RESERVED_KEYS
         ),
     ],
 )
@@ -232,6 +261,18 @@ def test_request_hash_golden_value():
     }
     assert request_hash(databag) == (
         "6029b981802bab22481432f68f519a98d3aa965e03fb5cadbb49c3803b143f41"
+    )
+
+
+def test_request_hash_golden_value_escapes_non_ascii():
+    r"""The payload is ASCII, with every other character as a \uXXXX escape."""
+    databag = {
+        "name": "svc-a",
+        "type": "trino",
+        "configs-reconciled": '{"jdbc.url": "café"}',
+    }
+    assert request_hash(databag) == (
+        "e37f82baaa87b253e6409b7ec5fa911e39426edc81e31d7f0aef021df4c0e69b"
     )
 
 
@@ -267,8 +308,9 @@ def test_provider_data_round_trip():
     assert data.ready
 
 
-def test_provider_data_leaves_out_unset_fields():
-    data = RangerServiceProviderData(endpoint="http://r:6080")
+def test_provider_data_leaves_out_unset_and_empty_fields():
+    """Juju deletes a key that is set to an empty string."""
+    data = RangerServiceProviderData(endpoint="http://r:6080", service_status="")
     assert data.dump() == {"endpoint": "http://r:6080", "tls": "false"}
 
 

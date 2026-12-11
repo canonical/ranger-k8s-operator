@@ -73,6 +73,8 @@ def _client(ca_chain=None, endpoint="http://r:6080"):
     [
         pytest.param({**POLICY, "service": "svc-b"}, "belongs to service svc-b", id="service"),
         pytest.param({**POLICY, "zoneName": "zone-a"}, "security zone", id="zone"),
+        pytest.param({**POLICY, "zoneName": 0}, "security zone", id="zone 0"),
+        pytest.param({**POLICY, "zoneName": False}, "security zone", id="zone false"),
     ],
 )
 def test_admin_client_refuses_policies_outside_its_service(ranger, policy, message):
@@ -82,6 +84,12 @@ def test_admin_client_refuses_policies_outside_its_service(ranger, policy, messa
         with pytest.raises(ValueError, match=message):
             client.update_policy(policy)
     assert ranger.sent == []
+
+
+@pytest.mark.parametrize("service_name", ["", "..", "svc/a", "svc a"])
+def test_admin_client_refuses_an_invalid_service_name(ranger, service_name):
+    with pytest.raises(ValueError, match="service_name"):
+        RangerServiceAdminClient("http://r:6080", None, "admin-user", "pw", service_name)
 
 
 def test_admin_client_sets_its_service_and_keeps_every_policy_key(ranger):
@@ -145,6 +153,14 @@ def test_admin_client_refuses_names_that_leave_the_policy_path(ranger, call):
     assert ranger.sent == []
 
 
+def test_admin_client_quotes_the_policy_name(ranger):
+    """A `/` in a policy name stays inside the policy path."""
+    ranger.answers = [(404, None)]
+    with _client() as client:
+        assert client.get_policy("../../xusers/users") is None
+    assert ranger.sent[0]["url"].endswith("/service/svc-a/policy/..%2F..%2Fxusers%2Fusers")
+
+
 def test_admin_client_verifies_with_its_ca_chain_whatever_the_environment(ranger, monkeypatch):
     monkeypatch.setenv("REQUESTS_CA_BUNDLE", "/nonexistent/ca.pem")
     ranger.answers = [(200, [])]
@@ -183,6 +199,20 @@ def test_admin_client_maps_401_and_403_to_different_errors(ranger, status, error
             client.list_policies()
     assert not isinstance(exc.value, not_error)
     assert exc.value.status_code == status
+
+
+@pytest.mark.parametrize(
+    "body, message",
+    [
+        pytest.param({"msgDesc": "policy exists"}, "HTTP 400: policy exists", id="Ranger message"),
+        pytest.param(b"Bad Request", "HTTP 400: Bad Request", id="plain text"),
+    ],
+)
+def test_admin_client_reports_rangers_message(ranger, body, message):
+    ranger.answers = [(400, body)]
+    with _client() as client:
+        with pytest.raises(RangerServiceAdminError, match=message):
+            client.create_policy(POLICY)
 
 
 def test_admin_client_reports_an_unavailable_ranger(ranger):
@@ -242,10 +272,9 @@ def test_admin_client_refuses_to_delete_another_services_policy(ranger, found, m
     assert [call["method"] for call in ranger.sent] == ["GET"]
 
 
-def test_admin_client_trusts_the_ca_chain_until_closed():
-    client = _client(ca_chain=f"{LEAF}\n{CA}")
-    ca_file = client._session.verify
-    with open(ca_file) as stored:
-        assert stored.read() == f"{LEAF}\n{CA}"
-    client.close()
+def test_admin_client_trusts_the_ca_chain_until_it_exits():
+    with _client(ca_chain=f"{LEAF}\n{CA}") as client:
+        ca_file = client._session.verify
+        with open(ca_file) as stored:
+            assert stored.read() == f"{LEAF}\n{CA}"
     assert not os.path.exists(ca_file)

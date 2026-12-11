@@ -33,6 +33,15 @@ LEADER_DATABAG = {
     "policies-initial": json.dumps([POLICY]),
 }
 FOLLOWER_DATABAG = {"name": "svc-a", "type": "trino", "mode": "follower"}
+# The settings that ranger-k8s manages, written out so that a key dropped from the library fails.
+RESERVED_KEYS = (
+    "ranger-charm.owner",
+    "ranger-charm.provisioned",
+    "service.admin.users",
+    "policy.download.auth.users",
+    "tag.download.auth.users",
+    "userstore.download.auth.users",
+)
 CA = "-----BEGIN CERTIFICATE-----\nQ0EtYmxvY2s=\n-----END CERTIFICATE-----"
 LEAF = "-----BEGIN CERTIFICATE-----\nTEVBRi1ibG9jaw==\n-----END CERTIFICATE-----"
 

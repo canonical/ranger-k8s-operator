@@ -38,6 +38,9 @@ from ._rules import check_setting, names_relation_user, valid_service_name
 # A policy in Ranger's policy JSON. The package passes it to Ranger as it is.
 _Policy = Dict[str, Any]
 _FOLLOWER_KEYS = frozenset(("name", "type", "mode"))
+# Ranger's policy JSON nests about 7 levels deep. A deeper value is refused, so that the provider
+# can serialise every valid request again without reaching Python's recursion limit.
+_MAX_JSON_DEPTH = 32
 _Model = TypeVar("_Model", bound="_DatabagModel")
 
 
@@ -67,8 +70,9 @@ class _DatabagModel(BaseModel):
     """A model whose fields are the keys of one Juju databag, named by their aliases.
 
     A list or a map is a JSON string in the databag, a boolean is `true` or `false`, and any other
-    value is a plain string. `dump` leaves out a field that holds None, and an empty list or map
-    whose default is empty, so an empty `policies-initial` stays distinct from an absent one.
+    value is a plain string. `dump` leaves out a field that holds None or an empty string, which
+    Juju deletes, and an empty list or map whose default is empty, so an empty `policies-initial`
+    stays distinct from an absent one.
     """
 
     # The error that `load` raises.
@@ -115,7 +119,7 @@ class _DatabagModel(BaseModel):
         content: Dict[str, str] = {}
         for field in self.__fields__.values():
             value = plain[field.alias]
-            if value is None:
+            if value is None or value == "":
                 continue
             if _is_json(field):
                 if not value and field.default_factory is not None:
@@ -136,10 +140,14 @@ class _DatabagModel(BaseModel):
         if _is_json(field):
             try:
                 decoded = json.loads(value)
+            except RecursionError:
+                raise cls._error(f"{key} is nested too deeply") from None
             except ValueError:
                 raise cls._error(f"{key} is not valid JSON") from None
             if decoded is None:
                 raise cls._error(f"{key} must not be null")
+            if _json_depth(decoded) > _MAX_JSON_DEPTH:
+                raise cls._error(f"{key} is nested too deeply")
             return decoded
         if field.outer_type_ is StrictBool:
             if value not in ("true", "false"):
@@ -150,6 +158,20 @@ class _DatabagModel(BaseModel):
 
 def _is_json(field: ModelField) -> bool:
     return get_origin(field.outer_type_) in (list, dict)
+
+
+def _json_depth(value: Any) -> int:
+    # A loop rather than recursion, so that any value can be measured.
+    depth, level = 0, [value]
+    while level:
+        depth += 1
+        level = [
+            child
+            for item in level
+            if isinstance(item, (dict, list))
+            for child in (item.values() if isinstance(item, dict) else item)
+        ]
+    return depth
 
 
 def _first_error(exc: ValidationError) -> str:
@@ -252,7 +274,7 @@ class RangerServiceRequest(_DatabagModel):
             raise ValueError("policy names are not unique")
         if any("service" in policy for policy in value):
             raise ValueError("a policy names a service")
-        if any(policy.get("zoneName") for policy in value):
+        if any(policy.get("zoneName") not in (None, "") for policy in value):
             raise ValueError("a policy names a security zone")
         return value
 
@@ -340,7 +362,7 @@ class RangerServiceProviderData(_DatabagModel):
         if self.service_status is None:
             return None
         try:
-            return StatusCode(self.service_status.split(":", 1)[0].strip())
+            return StatusCode(self.service_status.split(":", 1)[0])
         except ValueError:
             return None
 

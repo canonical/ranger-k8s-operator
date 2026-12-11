@@ -14,6 +14,7 @@ from helpers import (
     consumer_relation,
     leader_databag,
 )
+from ops import ModelError
 from ops.testing import Relation, Secret, State
 from ranger_service_interface import (
     ConsumerRequest,
@@ -47,6 +48,30 @@ def test_requests_parses_every_live_relation_in_relation_id_order(provider_ctx):
     assert third.request is None and third.error is None
 
 
+def test_requests_reports_a_request_too_deep_to_parse(provider_ctx):
+    """One consumer's request never stops Ranger from reading the others."""
+    deep = leader_databag(policies_initial="[" * 100000 + "]" * 100000)
+    state = State(leader=True, relations=[consumer_relation(remote_app_data=deep)])
+    with provider_ctx(provider_ctx.on.update_status(), state) as manager:
+        (consumer,) = manager.charm.ranger_service.requests()
+    assert consumer.request is None
+    assert consumer.error == "policies-initial is nested too deeply"
+
+
+def test_unreadable_relation_data_raises_the_library_error(provider_ctx):
+    relation = consumer_relation(remote_app_data=LEADER_DATABAG)
+    state = State(leader=True, relations=[relation])
+    with provider_ctx(provider_ctx.on.update_status(), state) as manager:
+
+        def relation_get(*args, **kwargs):
+            raise ModelError("ERROR permission denied")
+
+        manager.charm.model._backend.relation_get = relation_get
+        with pytest.raises(RelationReadError, match="permission denied") as exc:
+            manager.charm.ranger_service.requests()
+    assert exc.value.relation_id == relation.id
+
+
 def test_consumer_request_carries_its_relation(provider_ctx):
     relation = consumer_relation(remote_app_data=FOLLOWER_DATABAG)
     state = State(leader=True, relations=[relation])
@@ -69,6 +94,14 @@ def test_configs_secret_content_is_read_and_checked(provider_ctx):
         (consumer,) = manager.charm.ranger_service.requests()
         with pytest.raises(InvalidRequestError, match="username must not"):
             manager.charm.ranger_service.configs_secret_content(consumer)
+
+
+def test_configs_secret_content_is_empty_without_a_configs_secret(provider_ctx):
+    relation = consumer_relation(remote_app_data=leader_databag(configs_secret=None))
+    state = State(leader=True, relations=[relation])
+    with provider_ctx(provider_ctx.on.update_status(), state) as manager:
+        (consumer,) = manager.charm.ranger_service.requests()
+        assert manager.charm.ranger_service.configs_secret_content(consumer) == {}
 
 
 def test_configs_secret_content_follows_a_rotated_secret(provider_ctx):

@@ -7,7 +7,7 @@ import itertools
 import re
 
 import pytest
-from helpers import leader_databag
+from helpers import RESERVED_KEYS, leader_databag
 from ranger_service_interface import (
     InvalidRequestError,
     RangerServiceRequest,
@@ -16,7 +16,6 @@ from ranger_service_interface import (
     new_name_allowed,
     relation_user_id,
 )
-from ranger_service_interface._rules import RESERVED_CONFIG_KEYS
 
 CONFIGS_FIELDS = ("configs_reconciled", "configs_initial")
 
@@ -26,9 +25,7 @@ def _with_setting(field, key, value):
     return leader_databag(**{"configs_reconciled": {}, "configs_initial": {}, field: {key: value}})
 
 
-@pytest.mark.parametrize(
-    "field, key", list(itertools.product(CONFIGS_FIELDS, sorted(RESERVED_CONFIG_KEYS)))
-)
+@pytest.mark.parametrize("field, key", list(itertools.product(CONFIGS_FIELDS, RESERVED_KEYS)))
 def test_reserved_setting_refused(field, key):
     with pytest.raises(InvalidRequestError, match="managed by Ranger"):
         RangerServiceRequest.load(_with_setting(field, key, "x"))

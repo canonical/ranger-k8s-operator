@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from ops import CharmBase, ModelError, Relation, Secret
+from ops import Application, CharmBase, ModelError, Relation, Secret
 
 from ._errors import InvalidRequestError, RelationReadError
 from ._models import RangerServiceProviderData, RangerServiceRequest, request_hash
@@ -15,6 +15,14 @@ from ._models import RangerServiceProviderData, RangerServiceRequest, request_ha
 DEFAULT_RELATION_NAME = "ranger-service"
 
 _PEM_RE = re.compile(r"-----BEGIN CERTIFICATE-----.+?-----END CERTIFICATE-----", re.DOTALL)
+
+
+def _read(relation: Relation, app: Application) -> Dict[str, str]:
+    """Return an application's databag, raising `RelationReadError` when Juju cannot read it."""
+    try:
+        return dict(relation.data[app])
+    except ModelError as exc:
+        raise RelationReadError(relation, f"cannot read the data of {app.name}: {exc}") from exc
 
 
 @dataclass(frozen=True)
@@ -62,9 +70,9 @@ class RangerServiceRequirer:
             # `peek_content` reads the latest revision and leaves the revision the consumer
             # tracks, and the content cached on its Secret, as they are.
             request.check_secret_settings(configs_secret.peek_content())
+            # `grant` also sets the ID of a secret that was read by label.
             configs_secret.grant(relation)
-            secret_id = configs_secret.id or configs_secret.get_info().id
-            request = request.copy(update={"configs_secret": secret_id})
+            request = request.copy(update={"configs_secret": configs_secret.id})
         elif request.configs_secret:
             raise ValueError("pass the configs-secret Secret so that it can be granted")
         request.dump(relation.data[self.charm.app])
@@ -73,12 +81,12 @@ class RangerServiceRequirer:
         """Return what Ranger has published, or None before it publishes anything.
 
         Raises:
-            RelationReadError: if the published data is not valid.
+            RelationReadError: if the published data cannot be read or is not valid.
         """
         relation = self.relation
         if relation is None or relation.app is None:
             return None
-        databag = relation.data[relation.app]
+        databag = _read(relation, relation.app)
         if not databag:
             return None
         try:
@@ -109,17 +117,20 @@ class RangerServiceRequirer:
 
         Only the leader can read its own application databag, so on any other unit this returns
         False.
+
+        Raises:
+            RelationReadError: if either databag cannot be read.
         """
         relation = self.relation
         if relation is None or relation.app is None or not self.charm.unit.is_leader():
             return False
-        applied = relation.data[relation.app].get("applied")
-        return bool(applied) and applied == request_hash(relation.data[self.charm.app])
+        applied = _read(relation, relation.app).get("applied")
+        return bool(applied) and applied == request_hash(_read(relation, self.charm.app))
 
     def tls_ca_blocks(self) -> List[str]:
         """Return every certificate of `tls-ca`, in the order of the chain, or none without TLS."""
         data = self.provider_data()
-        if data is None or not data.tls or not data.tls_ca:
+        if data is None or not data.tls_ca:
             return []
         return _PEM_RE.findall(data.tls_ca)
 
@@ -168,10 +179,14 @@ class RangerServiceProvider:
         )
 
     def requests(self) -> List[ConsumerRequest]:
-        """Parse the request of every live relation, in ascending relation ID."""
+        """Parse the request of every live relation, in ascending relation ID.
+
+        Raises:
+            RelationReadError: if the databag of a relation cannot be read.
+        """
         result = []
         for relation in self.relations:
-            databag = relation.data[relation.app]
+            databag = _read(relation, relation.app)
             digest = request_hash(databag)
             if not databag:
                 result.append(ConsumerRequest(relation, None, None, digest))

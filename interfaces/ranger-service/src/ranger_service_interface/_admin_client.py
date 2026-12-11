@@ -18,6 +18,7 @@ from ._errors import (
     RangerServiceForbiddenError,
     RangerServiceUnauthorizedError,
 )
+from ._rules import valid_service_name
 
 DEFAULT_TIMEOUT = 30
 
@@ -26,11 +27,7 @@ _PAGE_SIZE = 1000
 
 
 class _TimeoutHTTPAdapter(HTTPAdapter):
-    """A requests adapter that gives every request sent without a timeout a default one."""
-
-    def __init__(self, timeout: float = DEFAULT_TIMEOUT, **kwargs: Any) -> None:
-        self.timeout = timeout
-        super().__init__(**kwargs)
+    """A requests adapter that gives every request sent without a timeout `DEFAULT_TIMEOUT`."""
 
     def send(self, *args: Any, **kwargs: Any) -> requests.Response:
         """Send a request, with the default timeout when it has none.
@@ -38,16 +35,16 @@ class _TimeoutHTTPAdapter(HTTPAdapter):
         `requests.Session` passes every argument but the request by keyword.
         """
         if kwargs.get("timeout") is None:
-            kwargs["timeout"] = self.timeout
+            kwargs["timeout"] = DEFAULT_TIMEOUT
         return super().send(*args, **kwargs)
 
 
-def mount_timeout(session: requests.Session, timeout: float = DEFAULT_TIMEOUT) -> None:
-    """Give every request of a session a default timeout.
+def mount_timeout(session: requests.Session) -> None:
+    """Give every request of a session a timeout of `DEFAULT_TIMEOUT` seconds.
 
     The `apache-ranger` client sends its requests without a timeout.
     """
-    adapter = _TimeoutHTTPAdapter(timeout)
+    adapter = _TimeoutHTTPAdapter()
     session.mount("http://", adapter)
     session.mount("https://", adapter)
 
@@ -76,13 +73,20 @@ class RangerServiceAdminClient:
         username: str,
         password: str,
         service_name: str,
-        timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
+        """Build the client.
+
+        Raises:
+            ValueError: if `service_name` breaks Ranger's rule for service names. Every name that
+                follows the rule can stand in a URL path without quoting.
+        """
+        if not valid_service_name(service_name):
+            raise ValueError("service_name must be 1 to 255 letters, digits, '_' or '-'")
         self.service_name = service_name
         ranger = RangerClient(endpoint, (username, password))
         self._base_url = ranger.client_http.url
         self._session = ranger.session
-        mount_timeout(self._session, timeout)
+        mount_timeout(self._session)
         self._ca_file: Optional[str] = None
         if ca_chain:
             descriptor, self._ca_file = tempfile.mkstemp(
@@ -112,7 +116,7 @@ class RangerServiceAdminClient:
         Ranger answers one page of policies at a time, so the client reads pages until one is
         shorter than the page size it asks for.
         """
-        path = RangerClient.URI_POLICIES_IN_SERVICE.format(serviceName=self._quoted_service)
+        path = RangerClient.URI_POLICIES_IN_SERVICE.format(serviceName=self.service_name)
         policies: List[Dict[str, Any]] = []
         while True:
             params = {"startIndex": len(policies), "pageSize": _PAGE_SIZE}
@@ -159,23 +163,19 @@ class RangerServiceAdminClient:
         self._own(policy)
         self._request("DELETE", path, missing_ok=True)
 
-    @property
-    def _quoted_service(self) -> str:
-        return quote(self.service_name, safe="")
-
     def _policy_path(self, name: Any) -> str:
         # A URL path reads "." and ".." as steps between directories, so they cannot name a policy.
         if not isinstance(name, str) or name in ("", ".", ".."):
             raise ValueError("a policy name must be set and must not be '.' or '..'")
         return RangerClient.URI_POLICY_BY_NAME.format(
-            serviceName=self._quoted_service, policyName=quote(name, safe="")
+            serviceName=self.service_name, policyName=quote(name, safe="")
         )
 
     def _own(self, policy: Mapping[str, Any]) -> Dict[str, Any]:
         service = policy.get("service")
         if service and service != self.service_name:
             raise ValueError(f"the policy belongs to service {service}, not {self.service_name}")
-        if policy.get("zoneName"):
+        if policy.get("zoneName") not in (None, ""):
             raise ValueError("the admin client does not manage security zone policies")
         return {**policy, "service": self.service_name}
 

@@ -39,4 +39,5 @@ header:
     - 'uv.lock'
     - 'apm.lock.yaml'
     - '**/keyring_broker.py'
+    - '**/py.typed'
   comment: on-failure

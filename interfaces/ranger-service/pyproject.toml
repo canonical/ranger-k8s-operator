@@ -1,0 +1,32 @@
+# Copyright 2023 Canonical Ltd.
+# See LICENSE file for licensing details.
+
+[project]
+name = "ranger-service-interface"
+version = "0.1.0"
+description = "Provider and requirer classes for the ranger_service interface of ranger-k8s"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Programming Language :: Python :: 3",
+]
+dependencies = [
+    "apache-ranger==0.0.12",
+    "ops~=3.7",
+    "pydantic>=1.10.15,<3",
+    "requests>=2.31,<3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+# uv rebuilds a path dependency only when one of these files changes.
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "src/**/*.py" }]
+
+[tool.pyright]
+include = ["src"]
+pythonVersion = "3.10"

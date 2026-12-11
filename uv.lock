@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -39,7 +39,7 @@ name = "bandit"
 version = "1.9.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
     { name = "pyyaml" },
     { name = "rich" },
     { name = "stevedore" },
@@ -51,7 +51,7 @@ wheels = [
 
 [package.optional-dependencies]
 toml = [
-    { name = "tomli", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 
 [[package]]
@@ -68,7 +68,7 @@ name = "cffi"
 version = "2.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pycparser", marker = "implementation_name != 'PyPy' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "pycparser", marker = "implementation_name != 'PyPy'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/9e/ef/008a1939e372c06329a3fce4279c02f328488f3526744906eeec3da7ad5f/cffi-2.1.1.tar.gz", hash = "sha256:dd31f52ea1086513bb9df30f8fcee9b8918323ae067a3d5b78bc826a000712be", size = 530807, upload-time = "2026-08-03T21:21:18.939Z" }
 wheels = [
@@ -427,7 +427,7 @@ wheels = [
 
 [package.optional-dependencies]
 toml = [
-    { name = "tomli", marker = "python_full_version <= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "tomli", marker = "python_full_version <= '3.11'" },
 ]
 
 [[package]]
@@ -435,8 +435,8 @@ name = "cryptography"
 version = "50.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "cffi", marker = "platform_python_implementation != 'PyPy' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "typing-extensions", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "cffi", marker = "platform_python_implementation != 'PyPy'" },
+    { name = "typing-extensions", marker = "python_full_version < '3.11'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/bb/ad/5d6702db60b1e40b41ef513b6967ff5848f307d50f8449baf1634f5908f1/cryptography-50.0.1.tar.gz", hash = "sha256:5dd9bda1c12b4162f6ff568eeb5e0ff956c28d14406e875cfe8a63a2d414ff20", size = 880381, upload-time = "2026-08-25T19:45:45.499Z" }
 wheels = [
@@ -501,7 +501,7 @@ name = "exceptiongroup"
 version = "1.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "typing-extensions", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/50/79/66800aadf48771f6b62f7eb014e352e5d06856655206165d775e675a02c9/exceptiongroup-1.3.1.tar.gz", hash = "sha256:8b412432c6055b0b7d14c310000ae93352ed6754f70fa8f7c34141f91c4e3219", size = 30371, upload-time = "2025-11-21T23:01:54.787Z" }
 wheels = [
@@ -541,8 +541,8 @@ version = "0.13.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "decorator" },
-    { name = "ipython", version = "8.39.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "ipython", version = "9.14.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "ipython", version = "8.39.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "ipython", version = "9.14.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
     { name = "setuptools" },
     { name = "toml" },
 ]
@@ -556,17 +556,17 @@ resolution-markers = [
     "python_full_version < '3.11'",
 ]
 dependencies = [
-    { name = "colorama", marker = "(python_full_version < '3.11' and sys_platform == 'win32') or (python_full_version >= '3.11' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform != 'win32' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "decorator", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "exceptiongroup", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "jedi", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "matplotlib-inline", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "pexpect", marker = "(python_full_version < '3.11' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version >= '3.11' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform == 'emscripten' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform == 'win32' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "prompt-toolkit", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "pygments", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "stack-data", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "traitlets", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "typing-extensions", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "decorator" },
+    { name = "exceptiongroup" },
+    { name = "jedi" },
+    { name = "matplotlib-inline" },
+    { name = "pexpect", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "prompt-toolkit" },
+    { name = "pygments" },
+    { name = "stack-data" },
+    { name = "traitlets" },
+    { name = "typing-extensions" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/40/18/f8598d287006885e7136451fdea0755af4ebcbfe342836f24deefaed1164/ipython-8.39.0.tar.gz", hash = "sha256:4110ae96012c379b8b6db898a07e186c40a2a1ef5d57a7fa83166047d9da7624", size = 5513971, upload-time = "2026-03-27T10:02:13.94Z" }
 wheels = [
@@ -583,18 +583,18 @@ resolution-markers = [
     "python_full_version == '3.11.*'",
 ]
 dependencies = [
-    { name = "colorama", marker = "(python_full_version >= '3.11' and sys_platform == 'win32') or (python_full_version < '3.11' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform != 'win32' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "decorator", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "ipython-pygments-lexers", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "jedi", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "matplotlib-inline", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "pexpect", marker = "(python_full_version >= '3.11' and sys_platform != 'emscripten' and sys_platform != 'win32') or (python_full_version < '3.11' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform == 'emscripten' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform == 'win32' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "prompt-toolkit", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "psutil", marker = "(python_full_version >= '3.11' and sys_platform != 'emscripten') or (python_full_version < '3.11' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios') or (sys_platform == 'emscripten' and extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "pygments", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "stack-data", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "traitlets", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "typing-extensions", marker = "python_full_version == '3.11.*' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "decorator" },
+    { name = "ipython-pygments-lexers" },
+    { name = "jedi" },
+    { name = "matplotlib-inline" },
+    { name = "pexpect", marker = "sys_platform != 'emscripten' and sys_platform != 'win32'" },
+    { name = "prompt-toolkit" },
+    { name = "psutil", marker = "sys_platform != 'emscripten'" },
+    { name = "pygments" },
+    { name = "stack-data" },
+    { name = "traitlets" },
+    { name = "typing-extensions", marker = "python_full_version < '3.12'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/e2/23/3a27530575643c8bb7bfc757a28e2e7ef80092afbf59a2bc5716320b6602/ipython-9.14.1.tar.gz", hash = "sha256:f913bf74df06d458e46ced84ca506c23797590d594b236fe60b14df213291e7b", size = 4433457, upload-time = "2026-06-05T08:12:34.921Z" }
 wheels = [
@@ -606,7 +606,7 @@ name = "ipython-pygments-lexers"
 version = "1.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "pygments", marker = "python_full_version >= '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "pygments" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/ef/4c/5dd1d8af08107f88c7f741ead7a40854b8ac24ddf9ae850afbcf698aa552/ipython_pygments_lexers-1.1.1.tar.gz", hash = "sha256:09c0138009e56b6854f9535736f4171d855c8c08a563a0dcd8022f78355c7e81", size = 8393, upload-time = "2025-01-17T11:24:34.505Z" }
 wheels = [
@@ -1065,13 +1065,13 @@ name = "pytest"
 version = "9.0.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
-    { name = "colorama", marker = "sys_platform == 'win32' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
-    { name = "exceptiongroup", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "exceptiongroup", marker = "python_full_version < '3.11'" },
     { name = "iniconfig" },
     { name = "packaging" },
     { name = "pluggy" },
     { name = "pygments" },
-    { name = "tomli", marker = "python_full_version < '3.11' or (extra == 'group-10-ranger-k8s-integration' and extra == 'group-10-ranger-k8s-integration-scenarios')" },
+    { name = "tomli", marker = "python_full_version < '3.11'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/7d/0d/549bd94f1a0a402dc8cf64563a117c0f3765662e2e668477624baeec44d5/pytest-9.0.3.tar.gz", hash = "sha256:b86ada508af81d19edeb213c681b1d48246c1a91d304c6c81a427674c17eb91c", size = 1572165, upload-time = "2026-04-07T17:16:18.027Z" }
 wheels = [
@@ -1285,7 +1285,7 @@ dependencies = [
 requires-dist = [
     { name = "apache-ranger", specifier = "==0.0.12" },
     { name = "ops", specifier = "~=3.7" },
-    { name = "pydantic", specifier = ">=1.10.15,<3" },
+    { name = "pydantic", specifier = ">=1.10.16,<3" },
     { name = "requests", specifier = ">=2.31,<3" },
 ]
 
